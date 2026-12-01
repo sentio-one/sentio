@@ -1,6 +1,15 @@
 # Shared WhatsApp number and the granted-user experience
 
-Status: design approved in conversation 2026-11-02; spec awaiting review. Private fork (`sentio-one/sentio`).
+Status: implementation and source review complete through `61b34c8ed2`; PR #36 is open at pushed branch head, and all PR checks pass. Linux lint passed; the final broad run exited 1 with 12 failures, all reproduced on clean current main. Live acceptance remains pending. Private fork (`sentio-one/sentio`). See the [Task 12 verification and acceptance handoff](2026-11-02-shared-whatsapp-number-and-granted-user-experience-task12-verification.md) for portable receipts and the user checklist. No deployment, merge or live acceptance is claimed.
+
+### Delivery verification status (2026-11-02)
+
+- Rebased on current `main` `315e8949ee91a2f4308ae2be848c7970e9d8468a`; runtime/test head `e89baeb2b418f0f4bc8fe545c43c65d8306180fc`.
+- Whole-branch source review through `61b34c8ed23b3732a224d8926cdd723748e4e314`: no Critical, Important or Minor findings.
+- Native Windows focused batch: 15 files, 228 passed, 0 failed, 20 POSIX skips, exit 0. Windows `scripts/check`: 12 checks OK, zero health findings against current main.
+- Linux `scripts/check` passed with exit 0 at `e89baeb2b418f0f4bc8fe545c43c65d8306180fc` versus current main `315e8949ee91a2f4308ae2be848c7970e9d8468a`. The Linux broad run completed: 3,396 files, 30,161 passed, 12 failed, 471 skipped, exit 1, 8 workers, 2,131.8s. Each final failure group was reproduced on current main: client-env 2; gateway service 1; update recovery closure 8; update post-commit safety 1. The initial interrupted 16-worker timing-threshold failures did not recur in the complete run.
+- Host-local receipts on `thuto-lms`: `/home/deploy/sentio-tests/20261102-shared-whatsapp/receipts/task12/broad-final`, `/home/deploy/sentio-tests/20261102-shared-whatsapp/receipts/task12/baseline-final`, and the `scripts/check` receipt under `/home/deploy/sentio-tests/20261102-shared-whatsapp/receipts/task12/`.
+- PR #36 is open at pushed branch head; all checks pass (TypeScript, Python, Dokploy validation, sandbox, Aikido checks, deep review). Live desktop and phone acceptance remains pending. Use the portable checklist linked above and record each outcome below when actually performed.
 
 Two workstreams with one theme: a person sees and uses only their own profile.
 
@@ -110,6 +119,6 @@ Per-sender permission tiers inside one profile; pairing-code self-service; dashb
 ## Spec corrections (found while reading the code for the plan; these override the text above)
 
 1. **WhatsApp routes use `chat_id`, not `user_id`.** `ProfileRoute.matches` compares `user_id` exactly, and the bridge sends `senderId` as a JID or LID. Only `chat_id` matching is alias-aware for WhatsApp (number, JID and LID collapse to one identity). A WhatsApp DM's `chat_id` is the person's JID, so `add-user` writes `chat_id: <bare number>`. Per-sender routing inside groups is out of scope.
-2. **`remove-user` deletes the route entry** instead of disabling it (simpler, and re-adding the same person has no stale entry to reconcile). The profile is kept unless `--delete-profile`.
+2. **`remove-user` deletes the route entry** instead of disabling it. The profile is kept unless `--delete-profile`. Repeating `add-user` for the same mapping reconciles a missing persisted allowlist entry; it preserves the existing profile and route.
 3. **Identity (Workstream 2C): a default `SOUL.md` is already seeded.** `finish_profile_layout` seeds `hermes_cli.default_soul.DEFAULT_SOUL_MD` into every new profile; it just says "Hermes Agent, built by Nous Research". The fix is to change that text and keep the old text in `_LEGACY_TEMPLATE_SOULS`, so the existing `initialize_home` upgrade path moves untouched profiles over. No new seeding step and no new migration; a hand-edited `SOUL.md` is never overwritten.
 4. **Files (Workstream 2B): no new router.** The managed-files API (`/api/files*`) already resolves every path through a locked-root policy (`_managed_files_policy`), and the `/api/fs` reads already pass `_hosted_fs_read_guard`. The plan scopes that policy to the granted profile's `workspace/` directory for a restricted caller, closes the four `/api/fs` gaps (SSH adapter branch, `write-text`, `git-root`, `default-cwd`), and moves `/api/files` and `/api/fs` from admin-only to grant-scoped. `/api/git` and `/api/media` stay admin-only. The desktop client is unchanged.
